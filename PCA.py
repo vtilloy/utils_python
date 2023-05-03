@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 
 # from https://gitlab.com/vtilloy/utils_python
-# Purpose of the script: PCA (Principal Component Analysis) script to generate individuals factor map and variables factor map plots
+# Purpose of the script: PCA (Principal Component Analysis) script to generate individuals factor map, variables factor map and parallel_coordinates plots
 
 import pandas as pd
 import numpy as np
@@ -9,6 +9,7 @@ import matplotlib.pyplot as plt
 from sklearn.decomposition import PCA
 from mpl_toolkits import mplot3d
 from adjustText import adjust_text
+from pandas.plotting import parallel_coordinates
 
 # load data
 data = pd.read_csv('data.txt', sep='\t', index_col=0)
@@ -27,7 +28,7 @@ ax.scatter(principalComponents[:,0], principalComponents[:,1], marker='+', color
 
 # annotate the plot with individual names
 for i, txt in enumerate(data.index):
-# first 5 individuals will be colored in red, rest in blue    
+    # first 5 individuals will be colored in red, rest in blue
     if i < 5:
         ax.annotate(txt, (principalComponents[i,0], principalComponents[i,1]), color='red')
     else:
@@ -40,7 +41,7 @@ plt.grid()
 # add legend
 red_patch = plt.scatter([],[], color='red', label='symptomatic samples')
 blue_patch = plt.scatter([],[], color='blue', label='asymptomatic samples')
-plt.legend(handles=[red_patch, blue_patch], loc='best')
+plt.legend(handles=[red_patch, blue_patch], loc='upper center')
 
 # save individuals factor map plot as PNG file
 plt.savefig('pca_plot.png')
@@ -52,14 +53,6 @@ fig, ax = plt.subplots(figsize=(10, 10))
 for i, v in enumerate(loadings.T):
     ax.arrow(0, 0, v[0], v[1], head_width=0.02, head_length=0.02)
     plt.text(v[0]* 1.2, v[1] * 1.2, data.columns[i], color='black', ha='center', va='center', fontsize=10)
-
-# fit text for variables
-#texts = []
-#for i, v in enumerate(loadings.T):
-#    texts.append(plt.text(v[0]*0.6, v[1]*0.6, data.columns[i], color='black', ha='center', va='center', fontsize=12))
-    
-#adjust_text(texts, arrowprops=dict(arrowstyle='-', color='gray'))
-
 plt.xlim(-1,1)
 plt.ylim(-1,1)
 plt.xlabel('PC1 ({:.2f}% of variance)'.format(pca.explained_variance_ratio_[0]*100))
@@ -68,3 +61,16 @@ plt.grid()
 
 # save variables factor map plot as PNG file
 plt.savefig('pca_variables.png')
+
+# define colors for the first 5 and remaining samples
+colors = np.zeros((data.shape[0], 4))
+colors[:5, :] = plt.get_cmap('Reds')(np.linspace(0.2, 1, 5))
+colors[5:, :] = plt.get_cmap('Blues')(np.linspace(0.2, 1, data.shape[0] - 5))
+
+# create parallel coordinates plot with custom colors for individuals
+fig = plt.figure(figsize=(10, 10))
+parallel_coordinates(data_scaled.reset_index(), 'index', color=colors)
+plt.xticks(rotation=90)
+
+# save parallel coordinates plot as PNG file
+plt.savefig('parallel_coordinates.png')
