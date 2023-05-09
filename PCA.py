@@ -43,7 +43,6 @@ red_patch = plt.scatter([],[], color='red', label='symptomatic samples')
 blue_patch = plt.scatter([],[], color='blue', label='asymptomatic samples')
 plt.legend(handles=[red_patch, blue_patch], loc='upper center')
 
-# save individuals factor map plot as PNG file
 plt.savefig('pca_plot.png')
 
 # create plot with variables as arrows
@@ -58,8 +57,6 @@ plt.ylim(-1,1)
 plt.xlabel('PC1 ({:.2f}% of variance)'.format(pca.explained_variance_ratio_[0]*100))
 plt.ylabel('PC2 ({:.2f}% of variance)'.format(pca.explained_variance_ratio_[1]*100))
 plt.grid()
-
-# save variables factor map plot as PNG file
 plt.savefig('pca_variables.png')
 
 # define colors for the first 5 and remaining samples
@@ -71,6 +68,8 @@ colors[5:, :] = plt.get_cmap('Blues')(np.linspace(0.2, 1, data.shape[0] - 5))
 fig = plt.figure(figsize=(10, 10))
 parallel_coordinates(data_scaled.reset_index(), 'index', color=colors)
 plt.xticks(rotation=90)
-
-# save parallel coordinates plot as PNG file
 plt.savefig('parallel_coordinates.png')
+
+# create dataframe with coefficients
+coefficients_df = pd.DataFrame(pca.components_, columns=data_scaled.columns)
+coefficients_df.to_csv('coefficients.txt', index=False, sep='\t')
