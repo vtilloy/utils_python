@@ -1,8 +1,9 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 
 # from https://gitlab.com/vtilloy/utils_python
 # Purpose of the script: Add color to NGS variants csv file (from aspicov/aspicmv/microbiomic) according to allelic frequency and presence into mutations.txt file
 
+import sys
 import pandas as pd
 import openpyxl
 import json
@@ -57,6 +58,7 @@ legend_data = {
     }
 }
 
+
 with pd.ExcelWriter(result_file, engine='openpyxl') as writer:
     workbook = writer.book
 
@@ -78,12 +80,15 @@ with pd.ExcelWriter(result_file, engine='openpyxl') as writer:
         cell.value = value
 
     for idx, row in enumerate(df.iterrows(), start=2):
-        mutation = str(row[1]['amino_acid_mutation_(if_ORF)'])
+        mutation = str(row[1]['amino_acid_mutation'])
         gene = row[1]['gene']
-        frequency = row[1]['allelic_frequency']
+        frequency_str = str(row[1]['allelic_frequency'])
+        try:
+            frequency = float(frequency_str)
+        except ValueError:
+            frequency = 0
 
         row_color = None
-
         if mutation.startswith('p.') and mutation[2:5] == mutation.split('.')[-1][-3:]:
             row_color = 'white'
         elif 'Stop' in mutation:
@@ -111,12 +116,12 @@ with pd.ExcelWriter(result_file, engine='openpyxl') as writer:
                     'yellow': 'FFFFE0',
                     'orange': 'FFDAB9',
                     'red': 'FFB6C1',
-                    'other red': 'FF6347', 
-                    'blue': 'ADD8E6', 
+                    'other red': 'FF6347',
+                    'blue': 'ADD8E6',
                     'other blue': '778899'
                 }
                 cell.fill = openpyxl.styles.PatternFill(start_color=color_mapping[row_color],
-                                                        end_color=color_mapping[row_color], fill_type='solid')
+                                                          end_color=color_mapping[row_color], fill_type='solid')
 
     worksheet.column_dimensions['A'].width = 20
     worksheet.delete_cols(len(row[1].values) + 1)
