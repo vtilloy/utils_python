@@ -72,8 +72,11 @@ def process_csv(csv_file):
             for row_idx, row in enumerate(df.values, start=2):
                 amino_acid_mutation = row[8]
                 gene = row[7]
-                allelic_frequency = float(row[6]) if row[6] != '' else 0
-                
+                try:
+                    allelic_frequency = float(row[6])
+                except:
+                    allelic_frequency = 0  
+                                  
 #                print(f"Row {row_idx}: {row}")
 #                print(f"Gene in row {row_idx}: {gene}")
 
