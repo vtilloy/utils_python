@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 # from https://gitlab.com/vtilloy/utils_python
-# Purpose of the script: Add color to NGS variants csv file (from aspicov/aspicmv/microbiomic) according to allelic frequency and presence into mutations.txt file
+# Purpose of the script: Add color to NGS variants csv file (from aspicov/aspicmv/microbiomic) according to allelic frequency and presence into a reference.txt file
 # Version2
 
 import sys
@@ -81,19 +81,7 @@ def process_csv(csv_file):
 #                print(f"Gene in row {row_idx}: {gene}")
 
                 row_color = None
-                if re.match(r'^[A-Za-z]\d+[A-Za-z]$', amino_acid_mutation):
-                    row_color = 'FFFFFF'
-                elif 'Stop' in amino_acid_mutation:
-                    row_color = 'ADD8E6'
-                elif 'del' in amino_acid_mutation:
-                    row_color = '778899'
-                elif any((gene == m_entry[1] and amino_acid_mutation in m_entry[0]) for m_entry in mutation_list):
-                    try:
-                        frequency = float(allelic_frequency)
-                        row_color = 'FFB6C1' if frequency <= 0.02 else 'FF6347'
-                    except ValueError:
-                        print(f"Invalid allelic frequency in row {row_idx}: {allelic_frequency}")
-                else:
+                if any((gene == m_entry[1] and amino_acid_mutation in m_entry[0]) for m_entry in mutation_list):
                     if allelic_frequency:
                         try:
                             frequency = float(allelic_frequency)
@@ -105,6 +93,13 @@ def process_csv(csv_file):
                                 row_color = 'FFDAB9'
                         except ValueError:
                             print(f"Invalid allelic frequency in row {row_idx}: {allelic_frequency}")
+                else:
+                    if re.match(r'^[A-Za-z]\d+[A-Za-z]$', amino_acid_mutation):
+                        row_color = 'ebfbfa'
+                    elif 'Stop' in amino_acid_mutation:
+                        row_color = 'ADD8E6'
+                    elif 'del' in amino_acid_mutation:
+                        row_color = '778899'
 
                 if row_color:
                     row_cells = worksheet.iter_rows(min_row=row_idx, max_row=row_idx, min_col=1, max_col=len(row))
