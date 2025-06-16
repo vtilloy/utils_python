@@ -4,6 +4,7 @@
 # Purpose of the script: database extraction then conversion into multifasta file 
 
 import sqlite3
+import os
 from Bio.SeqRecord import SeqRecord
 from Bio.Seq import Seq
 from Bio import SeqIO
@@ -22,28 +23,34 @@ def create_simple_db(original_db_path='database.db', simple_db_path='simple-all.
             sequence TEXT,
             year TEXT,
             glims TEXT,
-            patient_id TEXT
+            patient_id TEXT,
+            presence_mut_list TEXT
         )
     ''')
 
     src_cur.execute('''
-        SELECT gene, sequence, year, glims 
+        SELECT gene, sequence, year, glims, presence_mut_list
         FROM Sequence 
         WHERE sequence IS NOT NULL AND sequence != "unknown"
+        AND gene IN ("UL54", "UL97")
     ''')
     seq_data = src_cur.fetchall()
 
-    for gene, sequence, year, glims in seq_data:
+    for gene, sequence, year, glims, presence_mut_list in seq_data:
         src_cur.execute('''
             SELECT patient_id FROM Resistance_Genotypage_Demande WHERE glims_numero = ?
         ''', (glims,))
         result = src_cur.fetchone()
         patient_id = result[0] if result else None
 
+        year_prefixed = f'y{year}' if year else None
+        glims_prefixed = f'g{glims}' if glims else None
+        patient_id_prefixed = f'p{patient_id}' if patient_id else None
+
         dst_cur.execute('''
-            INSERT INTO Simple (gene, sequence, year, glims, patient_id)
-            VALUES (?, ?, ?, ?, ?)
-        ''', (gene, sequence, year, glims, patient_id))
+            INSERT INTO Simple (gene, sequence, year, glims, presence_mut_list, patient_id)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ''', (gene, sequence, year_prefixed, glims_prefixed, presence_mut_list, patient_id_prefixed))
 
     dst_conn.commit()
     src_conn.close()
@@ -54,11 +61,11 @@ def generate_multifasta(simple_db_path='simple-all.db', output_fasta='output-all
     conn = sqlite3.connect(simple_db_path)
     cur = conn.cursor()
 
-    cur.execute('SELECT gene, year, glims, patient_id, sequence FROM Simple')
+    cur.execute('SELECT gene, year, glims, presence_mut_list, patient_id, sequence FROM Simple')
     records = []
 
-    for gene, year, glims, patient_id, sequence in cur.fetchall():
-        header_parts = [gene, year, glims, patient_id]
+    for gene, year, glims, presence_mut_list, patient_id, sequence in cur.fetchall():
+        header_parts = [gene, year, glims, presence_mut_list, patient_id]
         header = "-".join([str(part) for part in header_parts if part])
         seq = Seq(sequence)
         record = SeqRecord(seq, id=header, description="")
@@ -69,16 +76,16 @@ def generate_multifasta(simple_db_path='simple-all.db', output_fasta='output-all
 
 
 # Step 3: nucleotides to aminoacids
-def generate_amino_acid_fasta(simple_db_path='simple-all.db', output_fasta='output-all-AA.fasta', log_file='log.output-all'):
+def generate_amino_acid_fasta(simple_db_path='simple-all.db', output_fasta='output-all-AA-interm.fasta', log_file='log.output-all'):
     conn = sqlite3.connect(simple_db_path)
     cur = conn.cursor()
 
-    cur.execute('SELECT gene, year, glims, patient_id, sequence FROM Simple')
+    cur.execute('SELECT gene, year, glims, presence_mut_list, patient_id, sequence FROM Simple')
     records = []
 
     with open(log_file, 'w') as log:
-        for gene, year, glims, patient_id, nucleotide_seq in cur.fetchall():
-            header_parts = [gene, year, glims, patient_id]
+        for gene, year, glims, presence_mut_list, patient_id, nucleotide_seq in cur.fetchall():
+            header_parts = [gene, year, glims, presence_mut_list, patient_id]
             header = "-".join([str(part) for part in header_parts if part])
 
             try:
@@ -92,6 +99,30 @@ def generate_amino_acid_fasta(simple_db_path='simple-all.db', output_fasta='outp
     conn.close()
 
 
+# Step 4: remove empty sequences
+def remove_empty_sequences(input_fasta='output-all-AA-interm.fasta', output_fasta='output-all-AA.fasta'):
+    if not os.path.exists(input_fasta):
+        raise FileNotFoundError(f"Input FASTA file not found: {input_fasta}")
+
+    with open(input_fasta, 'r') as infile, open(output_fasta, 'w') as outfile:
+        header = None
+        sequence_lines = []
+
+        for line in infile:
+            line = line.strip()
+            if line.startswith(">"):
+                if header and sequence_lines and any(sequence_lines):
+                    outfile.write(header + "\n" + "\n".join(sequence_lines) + "\n")
+                header = line
+                sequence_lines = []
+            else:
+                sequence_lines.append(line)
+
+        if header and sequence_lines and any(sequence_lines):
+            outfile.write(header + "\n" + "\n".join(sequence_lines) + "\n")
+
+
 create_simple_db()
 generate_multifasta()
 generate_amino_acid_fasta()
+remove_empty_sequences()
