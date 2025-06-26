@@ -4,6 +4,7 @@
 # Purpose of the script: Get amino acid formated mutations from nucleotidic position and amino acids
 
 import re
+import math
 
 # input
 input_table = """
@@ -23,6 +24,7 @@ for line in data_lines:
     original_aa = parts[1]
     changed_aas = parts[2].split(',')
 
-    position = index_nt // 3
+    position = math.floor(index_nt / 3) + 1
+    
     output = ','.join(f"{original_aa}{position}{aa}" for aa in changed_aas)
     print(output)
